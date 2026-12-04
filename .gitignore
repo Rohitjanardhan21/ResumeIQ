@@ -1,0 +1,50 @@
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+env/
+.env
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+*.db
+*.sqlite
+*.sqlite3
+
+# ── Node / Frontend ───────────────────────────────────────────────────────────
+node_modules/
+.vite/
+*.local
+.env.local
+.env.production
+
+# ── Generated files & uploads (personal data — never commit) ─────────────────
+data/uploads/*
+data/outputs/*
+backend/data/uploads/*
+backend/data/outputs/*
+!data/uploads/.gitkeep
+!data/outputs/.gitkeep
+!backend/data/uploads/.gitkeep
+!backend/data/outputs/.gitkeep
+
+# ── PDF/DOCX outputs ──────────────────────────────────────────────────────────
+*.pdf
+*.docx
+
+# ── Docker ────────────────────────────────────────────────────────────────────
+*.log
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ── HuggingFace / model cache ────────────────────────────────────────────────
+.cache/
