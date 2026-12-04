@@ -2,6 +2,7 @@
 ResumeIQ Backend — FastAPI Application Entry Point
 """
 import os
+import asyncio
 
 # Set offline mode BEFORE any HuggingFace imports to avoid network calls on startup
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
@@ -18,6 +19,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from app.core.config import settings
 from app.core.database import create_tables
 from app.api.routes import resumes, health
+from app.services.resume_service import resume_service
 
 logging.basicConfig(
     level=logging.INFO if not settings.debug else logging.DEBUG,
@@ -31,10 +33,19 @@ async def lifespan(app: FastAPI):
     """Startup and shutdown events."""
     logger.info(f"Starting {settings.app_name} v{settings.app_version}")
     await create_tables()
+    await resume_service.recover_interrupted_jobs()
     logger.info("Database tables ready")
+    worker = asyncio.create_task(resume_service.run_pending_jobs())
 
-    yield
-    logger.info("Shutting down")
+    try:
+        yield
+    finally:
+        worker.cancel()
+        try:
+            await worker
+        except asyncio.CancelledError:
+            pass
+        logger.info("Shutting down")
 
 
 app = FastAPI(
@@ -53,7 +64,15 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins,
+    allow_origins=[
+        origin for origin in settings.cors_origins
+        if origin != "https://*.onrender.com"
+    ],
+    allow_origin_regex=(
+        r"https://[a-zA-Z0-9-]+\.onrender\.com"
+        if "https://*.onrender.com" in settings.cors_origins
+        else None
+    ),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

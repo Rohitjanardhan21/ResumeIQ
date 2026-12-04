@@ -152,6 +152,7 @@ export interface OptimizationSession {
   id: string
   resume_id: string
   status: 'pending' | 'analyzing' | 'matching' | 'optimizing' | 'verifying' | 'completed' | 'error'
+  error_message?: string
   overall_match_score?: number
   created_at: string
   updated_at?: string

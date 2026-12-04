@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowRight, Clock, FileText, Zap, Link, Upload } from 'lucide-react'
-import { uploadResume, parseResume, listResumes, startOptimization, importResumeFromUrl } from '../api/resume'
+import { ArrowRight, Clock, FileText, Zap, Link, Upload, Trash2 } from 'lucide-react'
+import { uploadResume, parseResume, listResumes, deleteResume, startOptimization, importResumeFromUrl } from '../api/resume'
+import { getWorkspaceToken, setWorkspaceToken } from '../api/client'
 import { useAppStore } from '../store/appStore'
 import UploadZone from '../components/UploadZone'
 import PipelineSteps from '../components/PipelineSteps'
@@ -19,11 +20,14 @@ export default function Dashboard() {
     jobDescription, setJobDescription,
     jobTitle, setJobTitle,
     isProcessing, processingStatus, setProcessing,
+    reset,
   } = useAppStore()
 
   const [optimizingSessionId, setOptimizingSessionId] = useState<string | null>(null)
   const [uploadMode, setUploadMode] = useState<UploadMode>('file')
   const [resumeUrl, setResumeUrl] = useState('')
+  const [recoveryKey, setRecoveryKey] = useState('')
+  const [showRecoveryInput, setShowRecoveryInput] = useState(false)
 
   // ── Fetch previous resumes ──────────────────────────────────────────────
   const { data: resumes = [] } = useQuery({
@@ -69,6 +73,18 @@ export default function Dashboard() {
       toast.success('Resume imported and parsed!')
     },
     onError: () => setProcessing(false),
+  })
+
+  const deleteMut = useMutation({
+    mutationFn: deleteResume,
+    onSuccess: (_, resumeId) => {
+      if (currentResume?.id === resumeId) {
+        setCurrentResume(null)
+        setCurrentStep('upload')
+      }
+      qc.invalidateQueries({ queryKey: ['resumes'] })
+      toast.success('Resume and all linked data deleted.')
+    },
   })
 
   // ── Optimize mutation ────────────────────────────────────────────────────
@@ -117,6 +133,62 @@ export default function Dashboard() {
           Transform your resume into a job-specific, ATS-optimized document —
           backed by real AI, with zero fabrication.
         </p>
+        <p className="text-xs text-gray-600 mt-3">
+          Your private workspace is saved in this browser.{' '}
+          <button
+            type="button"
+            className="text-brand-400 hover:text-brand-300 underline"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(getWorkspaceToken())
+                toast.success('Workspace recovery key copied.')
+              } catch {
+                toast.error('Could not access clipboard. Check browser permissions.')
+              }
+            }}
+          >
+            Copy recovery key
+          </button>
+          {' '}to use it on another device or browser.
+        </p>
+        <button
+          type="button"
+          className="text-xs text-gray-500 hover:text-gray-300 mt-2 underline"
+          onClick={() => setShowRecoveryInput((visible) => !visible)}
+        >
+          {showRecoveryInput ? 'Cancel workspace restore' : 'Restore a workspace'}
+        </button>
+        {showRecoveryInput && (
+          <form
+            className="flex flex-col sm:flex-row gap-2 max-w-xl mx-auto mt-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              try {
+                setWorkspaceToken(recoveryKey)
+                qc.clear()
+                reset()
+                setRecoveryKey('')
+                setShowRecoveryInput(false)
+                toast.success('Workspace restored.')
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : 'Could not restore workspace.')
+              }
+            }}
+          >
+            <input
+              type="password"
+              autoComplete="off"
+              aria-label="Workspace recovery key"
+              placeholder="Paste your workspace recovery key"
+              className="input flex-1"
+              value={recoveryKey}
+              onChange={(event) => setRecoveryKey(event.target.value)}
+            />
+            <button type="submit" className="btn-secondary" disabled={!recoveryKey.trim()}>
+              Restore
+            </button>
+          </form>
+        )}
       </div>
 
       <PipelineSteps current={currentStep} />
@@ -295,7 +367,26 @@ export default function Dashboard() {
                     </p>
                   </div>
                 </div>
-                <StatusBadge status={r.status} />
+                <div className="flex items-center gap-3">
+                  <StatusBadge status={r.status} />
+                  <button
+                    type="button"
+                    aria-label={`Delete ${r.filename} and all related data`}
+                    title="Delete resume and all related data"
+                    disabled={deleteMut.isPending}
+                    className="text-gray-500 hover:text-red-400 disabled:opacity-50"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      if (window.confirm(
+                        `Permanently delete "${r.filename}" and all its parsed data, analyses, and exports?`,
+                      )) {
+                        deleteMut.mutate(r.id)
+                      }
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

@@ -5,7 +5,7 @@ import {
   Download, FileText, FileType, RotateCcw,
   MessageSquare, ChevronDown, ChevronRight, Sparkles, Check
 } from 'lucide-react'
-import { getOptimizationResult, getInterviewQuestions } from '../api/resume'
+import { getOptimizationResult, getInterviewQuestions, downloadResume } from '../api/resume'
 import PipelineSteps from '../components/PipelineSteps'
 import ScoreRing from '../components/ScoreRing'
 import { useAppStore } from '../store/appStore'
@@ -153,10 +153,6 @@ export default function ExportPage() {
     enabled: false,
   })
 
-  const BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001'
-  const pdfUrl  = `${BASE}/api/resumes/sessions/${sessionId}/download/pdf?template=${selectedTemplate}`
-  const docxUrl = `${BASE}/api/resumes/sessions/${sessionId}/download/docx`
-
   const optimized = session?.optimized_resume
 
   return (
@@ -254,9 +250,9 @@ export default function ExportPage() {
 
       {/* ── Download Buttons ───────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-        <a
-          href={pdfUrl}
-          download={`resume_${selectedTemplate}.pdf`}
+        <button
+          type="button"
+          onClick={() => void downloadResume(sessionId!, 'pdf', selectedTemplate)}
           className="card flex items-center gap-4 hover:border-brand-700 transition-colors cursor-pointer no-underline group"
         >
           <div className="w-12 h-12 bg-red-900/30 rounded-xl flex items-center justify-center group-hover:bg-red-900/50 transition-colors">
@@ -267,11 +263,11 @@ export default function ExportPage() {
             <p className="text-gray-500 text-sm capitalize">{selectedTemplate} template · ATS-compatible</p>
           </div>
           <Download className="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" />
-        </a>
+        </button>
 
-        <a
-          href={docxUrl}
-          download="resume.docx"
+        <button
+          type="button"
+          onClick={() => void downloadResume(sessionId!, 'docx')}
           className="card flex items-center gap-4 hover:border-brand-700 transition-colors cursor-pointer no-underline group"
         >
           <div className="w-12 h-12 bg-blue-900/30 rounded-xl flex items-center justify-center group-hover:bg-blue-900/50 transition-colors">
@@ -282,7 +278,7 @@ export default function ExportPage() {
             <p className="text-gray-500 text-sm">Editable Word document</p>
           </div>
           <Download className="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" />
-        </a>
+        </button>
       </div>
 
       {/* ── Resume Text Preview ────────────────────────────────────────────── */}

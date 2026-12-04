@@ -12,7 +12,6 @@ The provider is selected via the LLM_PROVIDER environment variable:
 import logging
 import httpx
 import re
-from typing import Optional
 
 from app.core.config import settings
 
@@ -20,19 +19,29 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT = 120.0
 
+
+class LLMUnavailableError(RuntimeError):
+    pass
+
+
 # ─── Main entry point ─────────────────────────────────────────────────────────
 
-async def llm_generate(prompt: str, max_tokens: int = 256) -> Optional[str]:
+async def llm_generate(prompt: str, max_tokens: int = 256) -> str:
     """Call the configured LLM provider and return the response text."""
     if settings.llm_provider == "huggingface":
-        return await _huggingface_generate(prompt, max_tokens)
+        result = await _huggingface_generate(prompt, max_tokens)
+    elif settings.llm_provider == "ollama":
+        result = await _ollama_generate(prompt, max_tokens)
     else:
-        return await _ollama_generate(prompt, max_tokens)
+        raise LLMUnavailableError(f"Unsupported LLM provider: {settings.llm_provider}")
+    if not result.strip():
+        raise LLMUnavailableError("The LLM provider returned an empty response.")
+    return result
 
 
 # ─── Ollama ───────────────────────────────────────────────────────────────────
 
-async def _ollama_generate(prompt: str, max_tokens: int) -> Optional[str]:
+async def _ollama_generate(prompt: str, max_tokens: int) -> str:
     url = f"{settings.ollama_base_url}/api/generate"
     payload = {
         "model": settings.ollama_model,
@@ -51,12 +60,19 @@ async def _ollama_generate(prompt: str, max_tokens: int) -> Optional[str]:
             resp = await client.post(url, json=payload)
             resp.raise_for_status()
             return resp.json().get("response", "")
-    except httpx.ConnectError:
+    except httpx.ConnectError as error:
         logger.warning("Ollama not reachable — LLM features disabled")
-        return None
-    except Exception as e:
-        logger.error(f"Ollama error: {e}")
-        return None
+        raise LLMUnavailableError(
+            "Ollama is unreachable. Start Ollama or configure another LLM provider."
+        ) from error
+    except httpx.HTTPStatusError as error:
+        logger.error("Ollama returned HTTP %s", error.response.status_code)
+        raise LLMUnavailableError(
+            f"Ollama returned HTTP {error.response.status_code}."
+        ) from error
+    except httpx.RequestError as error:
+        logger.error("Ollama request failed: %s", error)
+        raise LLMUnavailableError("The Ollama request failed.") from error
 
 
 # ─── HuggingFace Inference API ────────────────────────────────────────────────
@@ -64,11 +80,13 @@ async def _ollama_generate(prompt: str, max_tokens: int) -> Optional[str]:
 # Serverless Inference API endpoint
 _HF_URL = "https://api-inference.huggingface.co/models/{model}"
 
-async def _huggingface_generate(prompt: str, max_tokens: int) -> Optional[str]:
+async def _huggingface_generate(prompt: str, max_tokens: int) -> str:
     token = settings.huggingface_api_token
     if not token:
         logger.warning("HUGGINGFACE_API_TOKEN not set — LLM features disabled")
-        return None
+        raise LLMUnavailableError(
+            "HUGGINGFACE_API_TOKEN is not configured. Add it in the service environment."
+        )
 
     model = settings.huggingface_model
     url   = _HF_URL.format(model=model)
@@ -114,14 +132,16 @@ async def _huggingface_generate(prompt: str, max_tokens: int) -> Optional[str]:
                     text = text.split("[/INST]", 1)[-1]
                 return text.strip()
 
-            return None
+            raise LLMUnavailableError("The Hugging Face provider returned no generated text.")
 
     except httpx.HTTPStatusError as e:
         logger.error(f"HF API HTTP error {e.response.status_code}: {e.response.text[:200]}")
-        return None
-    except Exception as e:
-        logger.error(f"HF API error: {e}")
-        return None
+        raise LLMUnavailableError(
+            f"Hugging Face inference returned HTTP {e.response.status_code}. Try again later."
+        ) from e
+    except httpx.RequestError as e:
+        logger.error("HF API request failed: %s", e)
+        raise LLMUnavailableError("Could not reach the Hugging Face inference service.") from e
 
 
 # ─── Health check ─────────────────────────────────────────────────────────────

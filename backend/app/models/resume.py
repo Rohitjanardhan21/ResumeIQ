@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Text, DateTime, Float, JSON, ForeignKey, Integer, Enum
+from sqlalchemy import Column, String, Text, DateTime, Float, JSON, ForeignKey, Integer, Enum, LargeBinary
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -32,9 +32,11 @@ class Resume(Base):
     __tablename__ = "resumes"
 
     id = Column(String, primary_key=True, default=generate_uuid)
+    owner_id = Column(String(64), nullable=True, index=True)
     filename = Column(String, nullable=False)
     file_path = Column(String, nullable=False)
     file_type = Column(String, nullable=False)  # pdf | docx
+    file_content = Column(LargeBinary, nullable=True)
     raw_text = Column(Text, nullable=True)
     status = Column(Enum(ResumeStatus), default=ResumeStatus.UPLOADED)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -55,6 +57,7 @@ class OptimizationSession(Base):
     job_title = Column(String, nullable=True)
     job_description = Column(Text, nullable=False)
     status = Column(Enum(OptimizationStatus), default=OptimizationStatus.PENDING)
+    error_message = Column(Text, nullable=True)
     overall_match_score = Column(Float, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
@@ -73,6 +76,7 @@ class OptimizationSession(Base):
     # Output files
     output_pdf_path = Column(String, nullable=True)
     output_docx_path = Column(String, nullable=True)
+    output_docx_content = Column(LargeBinary, nullable=True)
 
     # Relationships
     resume = relationship("Resume", back_populates="optimizations")

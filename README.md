@@ -108,6 +108,22 @@ ollama pull qwen2.5:1.5b
 
 Copy `.env.example` to `.env` in both `frontend/` and `backend/` and fill in values.
 
+## Workspace privacy and stored data
+
+Each browser creates an anonymous workspace. Its recovery key is kept in browser
+storage; copy it from the dashboard before switching browsers or devices, then
+choose **Restore a workspace** there. Anyone with this key can access that
+workspace, so keep it private. Losing the key means the workspace cannot be
+recovered.
+
+Resume files and generated DOCX exports are stored in the configured database
+(PostgreSQL is recommended for hosted deployments); PDFs are generated on demand.
+Deleting a resume from the dashboard permanently removes its parsed content,
+optimization sessions, and associated exports. Existing database records from
+before workspace ownership was added are intentionally not assigned to a
+workspace; they remain inaccessible through the API rather than being exposed to
+a new browser workspace.
+
 ## API Reference
 
 Full interactive docs available at `/docs` (Swagger) and `/redoc` once the backend is running.

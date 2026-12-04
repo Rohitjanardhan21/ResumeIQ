@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { ArrowRight, CheckCheck, RotateCcw, Eye, EyeOff } from 'lucide-react'
 import { getOptimizationResult, applyEdits } from '../api/resume'
@@ -11,6 +11,7 @@ import type { BulletChange } from '../types'
 export default function EditorPage() {
   const { sessionId } = useParams<{ sessionId: string }>()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { setCurrentStep } = useAppStore()
   const [acceptedBullets, setAcceptedBullets] = useState<Record<string, boolean>>({})
   const [showDiff, setShowDiff] = useState(true)
@@ -23,8 +24,9 @@ export default function EditorPage() {
 
   const editMut = useMutation({
     mutationFn: (edits: Record<string, unknown>) => applyEdits(sessionId!, edits),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success('Changes saved!')
+      await queryClient.invalidateQueries({ queryKey: ['session', sessionId] })
       setCurrentStep('export')
       navigate(`/export/${sessionId}`)
     },

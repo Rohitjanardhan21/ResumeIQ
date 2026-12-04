@@ -27,6 +27,10 @@ export async function listResumes(): Promise<ResumeRecord[]> {
   return data
 }
 
+export async function deleteResume(resumeId: string): Promise<void> {
+  await apiClient.delete(`/api/resumes/${resumeId}`)
+}
+
 // ─── Optimization ────────────────────────────────────────────────────────────
 
 export async function startOptimization(
@@ -84,7 +88,24 @@ export async function importResumeFromUrl(url: string): Promise<ResumeRecord> {
 
 // ─── Download ────────────────────────────────────────────────────────────────
 
-export function getDownloadUrl(sessionId: string, format: 'pdf' | 'docx'): string {
-  const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001'
-  return `${base}/api/resumes/sessions/${sessionId}/download/${format}`
+export async function downloadResume(
+  sessionId: string,
+  format: 'pdf' | 'docx',
+  template = 'jake',
+): Promise<void> {
+  const { data } = await apiClient.get<Blob>(
+    `/api/resumes/sessions/${sessionId}/download/${format}`,
+    {
+      responseType: 'blob',
+      params: format === 'pdf' ? { template } : undefined,
+    },
+  )
+  const url = URL.createObjectURL(data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = format === 'pdf' ? `resume_${template}.pdf` : 'resume.docx'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

@@ -110,7 +110,7 @@ export default function ProgressPipeline({ sessionId }: Props) {
 
         {isError && (
           <div className="mt-4 p-3 bg-red-900/30 border border-red-800 rounded-lg text-red-400 text-sm">
-            Something went wrong during optimization. Please try again.
+            {session?.error_message || 'Something went wrong during optimization. Please try again.'}
           </div>
         )}
 

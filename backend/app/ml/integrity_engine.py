@@ -21,7 +21,7 @@ SIMILARITY_THRESHOLD = 0.35
 
 # Patterns that indicate potential fabrication (metrics that may not be in original)
 METRIC_PATTERNS = [
-    re.compile(r"\b\d+%\b"),           # percentages
+    re.compile(r"\b\d+(?:\.\d+)?%(?!\w)"),  # percentages
     re.compile(r"\$[\d,]+[kmb]?\b", re.IGNORECASE),  # dollar amounts
     re.compile(r"\b\d+[x]\b"),        # 10x, 5x improvements
     re.compile(r"\b\d+\s*(million|billion|thousand)\b", re.IGNORECASE),
@@ -108,7 +108,7 @@ def verify_resume(
     warnings = sum(1 for v in violations if v.severity == "warning")
 
     return IntegrityReport(
-        passed=errors == 0,
+        passed=errors == 0 and warnings == 0,
         violations=violations,
         warnings=warnings,
         errors=errors,

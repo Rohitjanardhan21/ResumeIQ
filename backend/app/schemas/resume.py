@@ -169,6 +169,7 @@ class OptimizationStatusResponse(BaseModel):
     resume_id: str
     status: str
     overall_match_score: Optional[float] = None
+    error_message: Optional[str] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
 
@@ -180,6 +181,7 @@ class OptimizationResultResponse(BaseModel):
     id: str
     resume_id: str
     status: str
+    error_message: Optional[str] = None
     jd_analysis: Optional[JDAnalysis] = None
     match_results: Optional[MatchResults] = None
     skill_gaps: Optional[List[str]] = None

@@ -11,7 +11,7 @@ Key design decisions:
 """
 import re
 import logging
-from pathlib import Path
+from io import BytesIO
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -19,10 +19,16 @@ logger = logging.getLogger(__name__)
 
 # ─── Text Extraction ─────────────────────────────────────────────────────────
 
-def extract_text_from_pdf(file_path: str) -> str:
+def extract_text_from_pdf(file_path: str | None = None, content: bytes | None = None) -> str:
     import fitz  # PyMuPDF
     text_parts = []
-    with fitz.open(file_path) as doc:
+    if content is not None:
+        document = fitz.open(stream=content, filetype="pdf")
+    elif file_path is not None:
+        document = fitz.open(file_path)
+    else:
+        raise ValueError("A file path or file content is required")
+    with document as doc:
         for page in doc:
             # Sort blocks top→bottom, left→right for correct reading order
             blocks = page.get_text("blocks")
@@ -34,9 +40,14 @@ def extract_text_from_pdf(file_path: str) -> str:
     return "\n".join(text_parts)
 
 
-def extract_text_from_docx(file_path: str) -> str:
+def extract_text_from_docx(file_path: str | None = None, content: bytes | None = None) -> str:
     from docx import Document
-    doc = Document(file_path)
+    if content is not None:
+        doc = Document(BytesIO(content))
+    elif file_path is not None:
+        doc = Document(file_path)
+    else:
+        raise ValueError("A file path or file content is required")
     paras = [p.text for p in doc.paragraphs if p.text.strip()]
     for table in doc.tables:
         for row in table.rows:
@@ -46,12 +57,16 @@ def extract_text_from_docx(file_path: str) -> str:
     return "\n".join(paras)
 
 
-def extract_raw_text(file_path: str) -> str:
-    ext = Path(file_path).suffix.lower()
+def extract_raw_text(
+    file_path: str | None,
+    file_type: str,
+    content: bytes | None = None,
+) -> str:
+    ext = f".{file_type.lstrip('.').lower()}"
     if ext == ".pdf":
-        return extract_text_from_pdf(file_path)
-    elif ext in (".docx", ".doc"):
-        return extract_text_from_docx(file_path)
+        return extract_text_from_pdf(file_path, content)
+    elif ext == ".docx":
+        return extract_text_from_docx(file_path, content)
     raise ValueError(f"Unsupported file type: {ext}")
 
 
