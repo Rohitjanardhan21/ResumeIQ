@@ -6,7 +6,13 @@ import pytest
 from app.ml.jd_analyzer import analyze_job_description
 from app.ml.candidate_profiler import build_candidate_profile
 from app.ml.integrity_engine import verify_resume
-from app.schemas.resume import CandidateProfile, OptimizedResume, ContactInfo
+from app.ml.matching_engine import compute_match
+from app.schemas.resume import (
+    CandidateProfile,
+    JDAnalysis,
+    OptimizedResume,
+    ContactInfo,
+)
 
 
 SAMPLE_JD = """
@@ -75,6 +81,21 @@ def test_candidate_profiler():
     assert profile.contact.email == "john@example.com"
     assert len(profile.skills) > 0
     assert len(profile.experience) >= 1
+
+
+def test_candidate_profiler_extracts_known_skills_without_skills_section():
+    profile = build_candidate_profile("Experienced developer with Python, C++, and FastAPI.")
+    assert {"python", "c++", "fastapi"}.issubset({skill.lower() for skill in profile.skills})
+
+
+def test_matching_engine_scores_skills_without_external_models():
+    profile = CandidateProfile(skills=["Python"])
+    jd = JDAnalysis(required_skills=["Python", "FastAPI"])
+
+    match = compute_match(profile, jd)
+
+    assert match.skill_match_score == 50
+    assert match.missing_skills == ["FastAPI"]
 
 
 def test_integrity_engine_no_fabrication():

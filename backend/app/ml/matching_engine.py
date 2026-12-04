@@ -1,15 +1,10 @@
 """
 Matching Engine
-Computes semantic similarity between a CandidateProfile and JDAnalysis
-using Sentence Transformers.
+Computes lightweight lexical similarity between a CandidateProfile and JDAnalysis.
 """
-import logging
-from functools import lru_cache
-from typing import Optional
-
-from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity
-import numpy as np
+import math
+import re
+from collections import Counter
 
 from app.core.config import settings
 from app.schemas.resume import (
@@ -19,61 +14,47 @@ from app.schemas.resume import (
     SkillMatch,
 )
 
-logger = logging.getLogger(__name__)
-
-
-@lru_cache(maxsize=1)
-def _get_model() -> SentenceTransformer:
-    """Load the sentence transformer model once and cache it."""
-    logger.info(f"Loading sentence transformer: {settings.sentence_transformer_model}")
-    return SentenceTransformer(settings.sentence_transformer_model)
+_TOKEN_RE = re.compile(r"[a-z0-9]+(?:[+#.][a-z0-9]+)*|[+#]+", re.IGNORECASE)
 
 
 def compute_match(profile: CandidateProfile, jd: JDAnalysis) -> MatchResults:
     """
     Compute overall and per-dimension match scores between a candidate
-    and a job description.
+    and a job description without loading large ML runtimes.
     """
-    model = _get_model()
     threshold = settings.similarity_threshold
 
-    # ── Skill Matching ──────────────────────────────────────────────────────
     all_jd_skills = list(set(jd.required_skills + jd.preferred_skills))
-    candidate_skills = profile.skills
-
-    skill_matches = _match_skill_lists(
-        candidate_skills, all_jd_skills, model, threshold
+    skill_matches = _match_skill_lists(profile.skills, all_jd_skills, threshold)
+    matched_count = sum(1 for match in skill_matches if match.matched)
+    skill_match_score = (
+        matched_count / len(all_jd_skills) * 100 if all_jd_skills else 0.0
     )
-    matched_count = sum(1 for sm in skill_matches if sm.matched)
-    skill_match_score = (matched_count / len(all_jd_skills) * 100) if all_jd_skills else 0.0
 
     missing_skills = [
-        sm.skill for sm in skill_matches
-        if not sm.matched and sm.skill in jd.required_skills
+        match.skill
+        for match in skill_matches
+        if not match.matched and match.skill in jd.required_skills
     ]
 
-    # ── Experience Matching ─────────────────────────────────────────────────
     candidate_exp_text = _build_experience_text(profile)
     jd_resp_text = " ".join(jd.responsibilities)
-    exp_score = _semantic_score(candidate_exp_text, jd_resp_text, model) if jd_resp_text else 0.0
+    exp_score = _similarity_score(candidate_exp_text, jd_resp_text) if jd_resp_text else 0.0
 
     matching_experience = []
     if profile.experience:
         for job in profile.experience:
             role_text = f"{job.title} {job.company} " + " ".join(job.bullets)
-            score = _semantic_score(role_text, jd_resp_text, model) if jd_resp_text else 0.0
-            if score > threshold:
+            score = _similarity_score(role_text, jd_resp_text) if jd_resp_text else 0.0
+            if score / 100 >= threshold:
                 matching_experience.append(f"{job.title} at {job.company}")
 
-    # ── Education Matching ──────────────────────────────────────────────────
     edu_score = _compute_education_score(profile, jd)
 
-    # ── Keyword Coverage ────────────────────────────────────────────────────
     candidate_text = _build_full_candidate_text(profile).lower()
-    kw_hits = sum(1 for kw in jd.keywords if kw.lower() in candidate_text)
-    keyword_coverage = (kw_hits / len(jd.keywords) * 100) if jd.keywords else 0.0
+    kw_hits = sum(1 for keyword in jd.keywords if keyword.lower() in candidate_text)
+    keyword_coverage = kw_hits / len(jd.keywords) * 100 if jd.keywords else 0.0
 
-    # ── Overall Score (weighted) ────────────────────────────────────────────
     overall = (
         skill_match_score * 0.40
         + exp_score * 0.35
@@ -93,55 +74,48 @@ def compute_match(profile: CandidateProfile, jd: JDAnalysis) -> MatchResults:
     )
 
 
-# ─── Internal Helpers ────────────────────────────────────────────────────────
-
 def _match_skill_lists(
     candidate_skills: list[str],
     jd_skills: list[str],
-    model: SentenceTransformer,
     threshold: float,
 ) -> list[SkillMatch]:
-    """For each JD skill, find the best matching candidate skill semantically."""
-    if not jd_skills:
-        return []
-
-    if not candidate_skills:
-        return [SkillMatch(skill=s, matched=False, similarity_score=0.0) for s in jd_skills]
-
-    jd_embeddings = model.encode(jd_skills, convert_to_numpy=True)
-    cand_embeddings = model.encode(candidate_skills, convert_to_numpy=True)
-
-    # (n_jd, n_cand) similarity matrix
-    sim_matrix = cosine_similarity(jd_embeddings, cand_embeddings)
-
+    """For each JD skill, find the best lexical match among candidate skills."""
     results = []
-    for i, jd_skill in enumerate(jd_skills):
-        best_idx = int(np.argmax(sim_matrix[i]))
-        best_score = float(sim_matrix[i][best_idx])
+    for jd_skill in jd_skills:
+        similarities = [
+            _similarity_score(jd_skill, candidate_skill) / 100
+            for candidate_skill in candidate_skills
+        ]
+        best_idx = max(range(len(similarities)), key=similarities.__getitem__) if similarities else None
+        best_score = similarities[best_idx] if best_idx is not None else 0.0
         matched = best_score >= threshold
         results.append(SkillMatch(
             skill=jd_skill,
             matched=matched,
             similarity_score=round(best_score, 3),
-            matched_to=candidate_skills[best_idx] if matched else None,
+            matched_to=candidate_skills[best_idx] if matched and best_idx is not None else None,
         ))
-
     return results
 
 
-def _semantic_score(text_a: str, text_b: str, model: SentenceTransformer) -> float:
-    """Return 0–100 cosine similarity between two text passages."""
-    if not text_a.strip() or not text_b.strip():
+def _similarity_score(text_a: str, text_b: str) -> float:
+    """Return 0–100 cosine similarity between token-frequency vectors."""
+    tokens_a = Counter(_TOKEN_RE.findall(text_a.lower()))
+    tokens_b = Counter(_TOKEN_RE.findall(text_b.lower()))
+    if not tokens_a or not tokens_b:
         return 0.0
-    embeddings = model.encode([text_a[:512], text_b[:512]], convert_to_numpy=True)
-    score = float(cosine_similarity([embeddings[0]], [embeddings[1]])[0][0])
-    return round(max(0.0, score) * 100, 1)
+
+    shared = tokens_a.keys() & tokens_b.keys()
+    dot_product = sum(tokens_a[token] * tokens_b[token] for token in shared)
+    magnitude_a = math.sqrt(sum(count * count for count in tokens_a.values()))
+    magnitude_b = math.sqrt(sum(count * count for count in tokens_b.values()))
+    return dot_product / (magnitude_a * magnitude_b) * 100
 
 
 def _compute_education_score(profile: CandidateProfile, jd: JDAnalysis) -> float:
     """Simple rule-based education matching."""
     if not jd.education_requirement:
-        return 75.0  # neutral if JD doesn't specify
+        return 75.0
 
     req_lower = jd.education_requirement.lower()
     for edu in profile.education:

@@ -44,8 +44,7 @@ class Settings(BaseSettings):
         "https://*.onrender.com",
     ]
 
-    # NLP / ML
-    sentence_transformer_model: str = "all-MiniLM-L6-v2"
+    # Matching
     similarity_threshold: float = 0.6
 
     class Config:

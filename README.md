@@ -31,7 +31,7 @@ resumeiq/
 | Resume Parser | Extracts text and structure from PDF/DOCX |
 | Candidate Profiler | Builds structured candidate profiles |
 | JD Analyzer | Extracts job requirements, skills, responsibilities |
-| Matching Engine | Semantic similarity between candidate and JD |
+| Matching Engine | Lightweight lexical similarity between candidate and JD |
 | Skill Gap Analyzer | Identifies missing or unevidenced requirements |
 | Resume Optimizer | Rewrites and restructures resume content via LLM |
 | Integrity Engine | Validates every generated claim against original |
@@ -43,8 +43,7 @@ resumeiq/
 - **Frontend**: React 18, TypeScript, Tailwind CSS, Zustand, React Query
 - **Backend**: Python 3.11, FastAPI, SQLAlchemy, Alembic
 - **Document Extraction**: PyMuPDF, python-docx
-- **NLP**: spaCy
-- **Semantic Matching**: Sentence Transformers (`all-MiniLM-L6-v2`)
+- **Matching**: Lightweight token-frequency similarity (no large model download required)
 - **Generative AI**: Ollama (Qwen2.5-1.5B-Instruct or similar)
 - **Database**: SQLite (dev) → PostgreSQL (prod)
 - **Document Generation**: python-docx, WeasyPrint (PDF)
@@ -90,7 +89,6 @@ cd backend
 python -m venv venv
 venv\Scripts\activate        # Windows
 pip install -r requirements.txt
-python -m spacy download en_core_web_sm
 uvicorn app.main:app --reload --port 8000
 ```
 

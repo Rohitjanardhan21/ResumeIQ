@@ -2,11 +2,8 @@
 Candidate Profiler
 Builds a CandidateProfile from raw resume text.
 """
-import logging
 import re
 from typing import Optional
-
-import spacy
 
 from app.ml.resume_parser import (
     split_into_sections,
@@ -23,15 +20,6 @@ from app.schemas.resume import (
     WorkExperience, Education, Project, Certification,
 )
 
-logger = logging.getLogger(__name__)
-
-try:
-    nlp = spacy.load("en_core_web_sm")
-except OSError:
-    logger.warning("spaCy model not found.")
-    nlp = None
-
-
 def build_candidate_profile(raw_text: str) -> CandidateProfile:
     sections = split_into_sections(raw_text)
 
@@ -39,8 +27,8 @@ def build_candidate_profile(raw_text: str) -> CandidateProfile:
     contact = ContactInfo(**extract_contact_info(contact_text))
 
     skills = extract_skills_from_text(sections.get("skills", ""))
-    if not skills and nlp:
-        skills = _extract_skills_via_nlp(raw_text)
+    if not skills:
+        skills = _extract_skills_from_resume(raw_text)
 
     return CandidateProfile(
         contact=contact,
@@ -547,13 +535,15 @@ def _extract_tech_mentions(text: str) -> list[str]:
     return found
 
 
-def _extract_skills_via_nlp(text: str) -> list[str]:
-    if not nlp:
-        return []
-    doc = nlp(text[:5000])
-    skills = set()
-    for ent in doc.ents:
-        if ent.label_ in ("ORG", "PRODUCT", "WORK_OF_ART"):
-            if 1 < len(ent.text) < 40:
-                skills.add(ent.text.strip())
-    return list(skills)
+def _extract_skills_from_resume(text: str) -> list[str]:
+    lower_text = text.lower()
+    return sorted(
+        (
+            skill for skill in TECH_KEYWORDS
+            if re.search(
+                r"(?<![a-z0-9])" + re.escape(skill) + r"(?![a-z0-9])",
+                lower_text,
+            )
+        ),
+        key=str.lower,
+    )
