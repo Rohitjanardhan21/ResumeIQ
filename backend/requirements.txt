@@ -4,10 +4,11 @@ uvicorn[standard]==0.29.0
 python-multipart==0.0.9
 
 # Database
-sqlalchemy>=2.0.36
+sqlalchemy[asyncio]>=2.0.36
 alembic>=1.14.0
 aiosqlite==0.20.0
-asyncpg==0.29.0          # PostgreSQL async driver (used on Render)
+asyncpg==0.29.0
+greenlet>=3.0.0
 
 # Validation & settings
 pydantic>=2.9.0
