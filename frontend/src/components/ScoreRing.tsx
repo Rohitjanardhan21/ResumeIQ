@@ -9,7 +9,6 @@ export default function ScoreRing({
   score,
   size = 120,
   label = 'Match',
-  color = '#3b82f6',
 }: ScoreRingProps) {
   const radius = (size - 16) / 2
   const circumference = 2 * Math.PI * radius

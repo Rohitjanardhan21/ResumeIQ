@@ -33,16 +33,6 @@ async def lifespan(app: FastAPI):
     await create_tables()
     logger.info("Database tables ready")
 
-    # Pre-load heavy models so the first request isn't slow
-    logger.info("Pre-loading Sentence Transformer model...")
-    from app.ml.matching_engine import _get_model
-    _get_model()
-    logger.info("Sentence Transformer model ready")
-
-    logger.info("Pre-loading spaCy model...")
-    from app.ml.candidate_profiler import nlp
-    logger.info("spaCy model ready")
-
     yield
     logger.info("Shutting down")
 

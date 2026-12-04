@@ -1,5 +1,3 @@
-import clsx from 'clsx'
-
 type Status =
   | 'uploaded' | 'parsing' | 'parsed' | 'error'
   | 'pending' | 'analyzing' | 'matching' | 'optimizing' | 'verifying' | 'completed'

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { ArrowRight, Clock, FileText, Zap, Link, Upload } from 'lucide-react'
@@ -13,7 +12,6 @@ import ProgressPipeline from '../components/ProgressPipeline'
 type UploadMode = 'file' | 'url'
 
 export default function Dashboard() {
-  const navigate = useNavigate()
   const qc = useQueryClient()
   const {
     currentStep, setCurrentStep,

@@ -64,11 +64,10 @@ export default function ProgressPipeline({ sessionId }: Props) {
 
         {/* Steps */}
         <div className="space-y-4">
-          {STEPS.map((step, i) => {
+          {STEPS.map((step) => {
             const stepStatusIndex = stepIndex(step.status)
             const done = currentIndex > stepStatusIndex
             const active = currentIndex === stepStatusIndex
-            const pending = currentIndex < stepStatusIndex
 
             return (
               <div key={step.status} className="flex items-start gap-3">

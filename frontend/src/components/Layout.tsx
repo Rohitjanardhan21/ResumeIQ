@@ -1,10 +1,6 @@
 import { Outlet, NavLink } from 'react-router-dom'
-import { FileText, BarChart2, Edit3, Download, Zap } from 'lucide-react'
+import { FileText, Zap } from 'lucide-react'
 import clsx from 'clsx'
-
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: FileText, exact: true },
-]
 
 export default function Layout() {
   return (
