@@ -1,0 +1,84 @@
+################################################################################
+# render.yaml — ResumeIQ deployment on Render
+# Docs: https://render.com/docs/yaml-spec
+################################################################################
+
+services:
+
+  # ── Backend (FastAPI) ───────────────────────────────────────────────────────
+  - type: web
+    name: resumeiq-backend
+    runtime: python
+    region: oregon
+    plan: free
+
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python -m spacy download en_core_web_sm
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+
+    envVars:
+      - key: LLM_PROVIDER
+        value: huggingface
+
+      - key: HUGGINGFACE_MODEL
+        value: mistralai/Mistral-7B-Instruct-v0.3
+
+      # Set this in Render dashboard — do NOT commit your real token
+      - key: HUGGINGFACE_API_TOKEN
+        sync: false   # marks as a secret — you fill it in the Render UI
+
+      - key: DATABASE_URL
+        fromDatabase:
+          name: resumeiq-db
+          property: connectionString
+
+      - key: SECRET_KEY
+        generateValue: true   # Render generates a secure random value
+
+      - key: UPLOAD_DIR
+        value: /tmp/uploads
+
+      - key: OUTPUT_DIR
+        value: /tmp/outputs
+
+      - key: TRANSFORMERS_OFFLINE
+        value: "0"   # allow download on Render (no local cache)
+
+      - key: HF_HUB_DISABLE_SYMLINKS_WARNING
+        value: "1"
+
+      - key: CORS_ORIGINS
+        value: '["https://resumeiq-frontend.onrender.com","http://localhost:5173"]'
+
+      - key: PYTHON_VERSION
+        value: "3.11.0"
+
+  # ── Frontend (React/Vite static site) ──────────────────────────────────────
+  - type: web
+    name: resumeiq-frontend
+    runtime: static
+    region: oregon
+    plan: free
+
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+
+    envVars:
+      - key: VITE_API_BASE_URL
+        # Will be set to your backend URL after first deploy
+        value: https://resumeiq-backend.onrender.com
+
+    routes:
+      # SPA fallback — all routes serve index.html
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+# ── Database (PostgreSQL) ────────────────────────────────────────────────────
+databases:
+  - name: resumeiq-db
+    region: oregon
+    plan: free        # Free tier: 1GB storage, expires after 90 days
+    databaseName: resumeiq
+    user: resumeiq
